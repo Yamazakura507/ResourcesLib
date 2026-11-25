@@ -30,7 +30,7 @@ public static class ImageResourceResolver
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultFileName);
 
-        IEnumerable<string> keys = applicationResourceKeys ?? [resourceKey];
+        IEnumerable<string> keys = applicationResourceKeys ?? new[] { resourceKey };
 
         foreach (string key in keys)
         {
