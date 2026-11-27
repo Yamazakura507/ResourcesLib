@@ -27,25 +27,70 @@ public static class ImageResourceResolver
         ResourceDictionary? defaultResources = null,
         IEnumerable<string>? applicationResourceKeys = null)
     {
+        object value = resourceKey.ResolveResourceValue(
+            defaultFileName,
+            defaultResources,
+            applicationResourceKeys,
+            Application.Current?.Resources);
+
+        if (value.TryCreateImageSource(out ImageSource? source)) return source;
+
+        throw new InvalidOperationException($"Image resource '{resourceKey}' does not contain a supported image value.");
+    }
+
+    /// <summary>
+    /// Resolves the resource value without creating a MAUI ImageSource.
+    /// Application values take precedence over defaults, followed by the normalized packaged file path.
+    /// </summary>
+    /// <param name="resourceKey">Primary key used in the defaults dictionary.</param>
+    /// <param name="defaultFileName">Packaged fallback image path.</param>
+    /// <param name="defaultResources">Optional defaults dictionary.</param>
+    /// <param name="applicationResourceKeys">Optional ordered application keys.</param>
+    /// <param name="applicationResources">Optional explicit application resource dictionary.</param>
+    /// <returns>The selected ImageSource, normalized file path, or resource file name.</returns>
+    internal static object ResolveResourceValue(
+        this string resourceKey,
+        string defaultFileName,
+        ResourceDictionary? defaultResources = null,
+        IEnumerable<string>? applicationResourceKeys = null,
+        ResourceDictionary? applicationResources = null)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultFileName);
 
+        ResourceDictionary? appResources = applicationResources ?? Application.Current?.Resources;
         IEnumerable<string> keys = applicationResourceKeys ?? new[] { resourceKey };
 
         foreach (string key in keys)
         {
             if (string.IsNullOrWhiteSpace(key)) continue;
-            if (ResourceDictionaryExtensions.TryFindApplicationResource(key, out object? value)
-                && value.TryCreateImageSource(out ImageSource? source)) return source;
+            if (appResources.TryFindResource(key, out object? value)
+                && value.TryNormalizeImageResource(out object? normalizedValue)) return normalizedValue!;
         }
 
         if (defaultResources.TryFindResource(resourceKey, out object? defaultValue)
-            && defaultValue.TryCreateImageSource(out ImageSource? defaultSource))
-        {
-            return defaultSource;
-        }
+            && defaultValue.TryNormalizeImageResource(out object? normalizedDefaultValue)) return normalizedDefaultValue!;
 
-        return ImageSource.FromFile(defaultFileName.NormalizeImageFileName());
+        return defaultFileName.NormalizeImageFileName();
+    }
+
+    private static bool TryNormalizeImageResource(this object? value, out object? normalizedValue)
+    {
+        switch (value)
+        {
+            case string fileName when !string.IsNullOrWhiteSpace(fileName):
+                normalizedValue = fileName.NormalizeImageFileName();
+
+                return true;
+            case ImageSource source:
+                normalizedValue = source;
+
+                return true;
+            default:
+                normalizedValue = null;
+
+                return false;
+        }
     }
 
     /// <summary>

@@ -39,17 +39,43 @@ public static class LottieResourceResolver
         bool defaultIsReversed = false,
         IEnumerable<string>? applicationResourceKeys = null,
         IEnumerable<string>? defaultResourceKeys = null,
-        Func<object?, object?, object?>? mergeModifiers = null)
+        Func<object?, object?, object?>? mergeModifiers = null) => resourceKey.GetSettingsWithResources(
+            defaultResources,
+            defaultSource,
+            defaultRestingProgress,
+            defaultModifiers,
+            defaultSpeed,
+            defaultIsReversed,
+            applicationResourceKeys,
+            defaultResourceKeys,
+            mergeModifiers,
+            Application.Current?.Resources);
+
+    /// <summary>
+    /// Resolves settings against an explicit application resource dictionary for deterministic tests.
+    /// </summary>
+    internal static LottieResourceSettings GetSettingsWithResources(
+        this string resourceKey,
+        ResourceDictionary? defaultResources = null,
+        string? defaultSource = null,
+        double defaultRestingProgress = 0d,
+        object? defaultModifiers = null,
+        double defaultSpeed = 1d,
+        bool defaultIsReversed = false,
+        IEnumerable<string>? applicationResourceKeys = null,
+        IEnumerable<string>? defaultResourceKeys = null,
+        Func<object?, object?, object?>? mergeModifiers = null,
+        ResourceDictionary? applicationResources = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resourceKey);
 
         if (defaultSource is not null) ArgumentException.ThrowIfNullOrWhiteSpace(defaultSource);
-        if (!double.IsFinite(defaultRestingProgress) 
+        if (!double.IsFinite(defaultRestingProgress)
             || defaultRestingProgress is < 0d or > 1d) throw new ArgumentOutOfRangeException(nameof(defaultRestingProgress));
         if (!double.IsFinite(defaultSpeed) || defaultSpeed <= 0d) throw new ArgumentOutOfRangeException(nameof(defaultSpeed));
 
-        object? applicationValue = FindFirstUsableApplicationValue(applicationResourceKeys ?? new[] { resourceKey });
-        object? defaultValue = FindFirstDefaultValue(defaultResources, defaultResourceKeys ?? new[] { resourceKey });
+        object? applicationValue = (applicationResourceKeys ?? new[] { resourceKey }).FindFirstUsableApplicationValue(applicationResources);
+        object? defaultValue = defaultResources.FindFirstDefaultValue(defaultResourceKeys ?? new[] { resourceKey });
 
         LottieResourceSettings? configured = applicationValue as LottieResourceSettings;
         LottieResourceSettings? defaults = defaultValue as LottieResourceSettings;
@@ -102,11 +128,12 @@ public static class LottieResourceResolver
         return settings.Source ?? throw new InvalidOperationException($"No Lottie source is configured for resource '{resourceKey}'.");
     }
 
-    private static object? FindFirstUsableApplicationValue(this IEnumerable<string> keys)
+    private static object? FindFirstUsableApplicationValue(this IEnumerable<string> keys, ResourceDictionary? applicationResources)
     {
         foreach (string key in keys)
         {
-            if (string.IsNullOrWhiteSpace(key) || !ResourceDictionaryExtensions.TryFindApplicationResource(key, out object? value)) continue;
+            if (string.IsNullOrWhiteSpace(key)
+                || !applicationResources.TryFindResource(key, out object? value)) continue;
             if (value is string source && !string.IsNullOrWhiteSpace(source)) return source;
             if (value is LottieResourceSettings) return value;
         }
