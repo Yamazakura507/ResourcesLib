@@ -26,9 +26,21 @@ public static class ResourceDictionaryExtensions
 
         if (dictionary.TryGetValue(key, out value)) return true;
 
-        foreach (ResourceDictionary mergedDictionary in dictionary.MergedDictionaries.Reverse())
+        ICollection<ResourceDictionary> mergedDictionaries = dictionary.MergedDictionaries;
+
+        if (mergedDictionaries is IList<ResourceDictionary> list)
         {
-            if (mergedDictionary.TryFindResource(key, out value)) return true;
+            for (int index = list.Count - 1; index >= 0; index--)
+            {
+                if (list[index].TryFindResource(key, out value)) return true;
+            }
+        }
+        else
+        {
+            foreach (ResourceDictionary mergedDictionary in mergedDictionaries.Reverse())
+            {
+                if (mergedDictionary.TryFindResource(key, out value)) return true;
+            }
         }
 
         value = null;
